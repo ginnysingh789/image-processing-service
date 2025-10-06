@@ -4,13 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"image-processing-service/mypackages/contextPackage"
-	"image-processing-service/mypackages/databases/models"
+	"image-processing-service/mypackages/helpers"
 	"io"
-	"log"
 	"net/http"
 
-	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -23,8 +20,7 @@ type Signupstructrue struct {
 var SignUpCollection *mongo.Collection
 
 func SignUpEndpoint(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := contextPackage.CreateContext()
-	defer cancel()
+
 	fmt.Println("Signup request is made ...")
 	if r.Method == http.MethodPost {
 
@@ -51,35 +47,30 @@ func SignUpEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 
 		//Put data in the database
-		SignUpCollection = models.CreateCollection("signup-data")
+
+		SignUpCollection = helpers.CreateCollection("signup-data")
 		//Hash the password before storing in the database
 		hash, err := bcrypt.GenerateFromPassword([]byte(recievedbody.Password), bcrypt.DefaultCost)
 		if err != nil {
 			fmt.Println("Error in the hash function ...", err)
 		}
-		newUser := models.SignUpData{
+		newUser := helpers.SignUpData{
 			UserName: recievedbody.Username,
 			Password: string(hash),
 		}
 		//Before putting data in the database check user already exist or not
-		filterUser := bson.M{"username": recievedbody.Username}
-		err = SignUpCollection.FindOne(ctx, filterUser).Err()
-		if err == mongo.ErrNoDocuments {
-			_, err := SignUpCollection.InsertOne(context.TODO(), newUser)
-			fmt.Fprintf(w, "Sign-up successfully...")
-
-			if err != nil {
-				fmt.Println("Error in putting the data in the database", err)
-				return
-			}
-
-		} else if err != nil {
-			log.Fatal("Error in finding the entry in the database \n ", err)
-		} else {
-
-			fmt.Fprintf(w, "User already present in the database")
+		userFound := helpers.CheckUserExit(recievedbody.Username)
+		if userFound {
+			fmt.Fprintf(w, "User already exist ....")
 			return
+		}
 
+		_, err = SignUpCollection.InsertOne(context.TODO(), newUser)
+		fmt.Fprintf(w, "Sign-up successfully...")
+
+		if err != nil {
+			fmt.Println("Error in putting the data in the database", err)
+			return
 		}
 
 	}

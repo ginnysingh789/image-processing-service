@@ -5,12 +5,14 @@ import (
 	"image-processing-service/mypackages/databases"
 	"image-processing-service/mypackages/endpoints"
 	"log"
-	"net/http"
 
+	"github.com/gofiber/fiber"
+	"github.com/gofiber/fiber/v2"
 	"github.com/joho/godotenv"
 )
 
 func main() {
+	app := fiber.New()
 
 	//Before loading/start the project load the environment variable
 	err := godotenv.Load()
@@ -18,14 +20,16 @@ func main() {
 		log.Fatal("Error loading .env file", err)
 	}
 	databases.ConnectMongoDB()
+
 	//Create a simple http server
-	http.HandleFunc("/", endpoints.RootEndpoint)
-	http.HandleFunc("/signup", endpoints.SignUpEndpoint)
-	http.HandleFunc("/health", endpoints.HealthEndpoint)
+	app.Get("/", endpoints.RootEndpoint)
+	app.Post("/signup", endpoints.SignUpEndpoint)
+	app.Get("/health", endpoints.HealthEndpoint)
+	app.Post("/login", endpoints.LoginEndPoint)
 	fmt.Println("Server running at ->http://localhost:3000")
-	err = http.ListenAndServe(":3000", nil)
-	if err != nil {
-		fmt.Println("Error in starting the server ", err)
+	if err := app.listen(":3000"); err != nil {
+
+		log.Fatalf("Error in starting the server %s", &err)
 	}
 
 }
